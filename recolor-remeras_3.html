@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Recolor Remeras — TopView AI</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #f2f1ef;
+  --surface: #fff;
+  --surface2: #f0efed;
+  --border: #e2e0db;
+  --border2: #ccc9c2;
+  --text: #1a1a18;
+  --text2: #6b6960;
+  --text3: #9a9890;
+  --accent: #1a1a18;
+  --r: 10px; --rsm: 6px;
+}
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; }
+
+/* HEADER */
+header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 13px 28px; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 200; }
+.logo { font-size: 15px; font-weight: 600; letter-spacing: -.02em; }
+.sep { color: var(--border2); }
+.hsub { font-size: 13px; color: var(--text2); }
+.credits { margin-left: auto; font-size: 12px; color: var(--text2); padding: 4px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 99px; cursor: pointer; }
+
+/* MAIN */
+.page { max-width: 1100px; margin: 0 auto; padding: 28px 24px; display: flex; flex-direction: column; gap: 24px; }
+
+/* CARDS */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 20px 22px; }
+.card-title { font-size: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--text3); margin-bottom: 14px; }
+
+/* UPLOAD */
+.upload-zone { border: 2px dashed var(--border2); border-radius: var(--r); padding: 44px 24px; text-align: center; cursor: pointer; transition: all .15s; }
+.upload-zone:hover, .upload-zone.drag { background: var(--surface2); border-color: var(--accent); }
+.upload-zone svg { width: 40px; height: 40px; color: var(--text3); margin-bottom: 12px; }
+.upload-zone h3 { font-size: 15px; font-weight: 500; margin-bottom: 4px; }
+.upload-zone p { font-size: 13px; color: var(--text2); }
+
+/* ARTICLE DETECTED */
+.detect-row { display: flex; align-items: flex-start; gap: 20px; }
+.shirt-preview { width: 160px; flex-shrink: 0; border-radius: var(--rsm); border: 1px solid var(--border); overflow: hidden; background: var(--surface2); }
+.shirt-preview img { width: 100%; display: block; }
+.detect-info { flex: 1; }
+.detect-art { font-size: 18px; font-weight: 600; letter-spacing: -.01em; margin-bottom: 2px; }
+.detect-name { font-size: 14px; color: var(--text2); margin-bottom: 8px; }
+.detect-fabric { display: inline-block; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 99px; background: var(--surface2); border: 1px solid var(--border2); color: var(--text2); margin-bottom: 14px; }
+.detect-note { font-size: 12px; color: var(--text3); margin-top: 8px; }
+
+/* COLOR CARDS GRID */
+.colors-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.color-card { border: 1.5px solid var(--border); border-radius: var(--rsm); overflow: hidden; position: relative; transition: box-shadow .15s; }
+.color-card.done { opacity: .5; }
+.color-card.done::after { content: '✓ Ya generado'; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.75); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: var(--text2); pointer-events: none; }
+.color-card.generating { border-color: #888; }
+.color-card.success { border-color: #1a7a4a; }
+.color-card.error-card { border-color: #c0392b; }
+.color-swatch-bar { height: 56px; }
+.color-card-body { padding: 10px 11px 11px; }
+.color-card-name { font-size: 13px; font-weight: 500; margin-bottom: 8px; }
+.color-card-controls { display: flex; flex-direction: column; gap: 6px; }
+.toggle-done { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); cursor: pointer; }
+.toggle-done input[type=checkbox] { cursor: pointer; }
+.stamp-toggle { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); cursor: pointer; }
+.stamp-toggle input[type=checkbox] { cursor: pointer; }
+.stamp-hex-row { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.stamp-hex-row input[type=color] { width: 28px; height: 28px; padding: 1px; border: 1px solid var(--border2); border-radius: 4px; cursor: pointer; }
+.stamp-hex-input { flex: 1; padding: 4px 7px; font-size: 12px; font-family: monospace; border: 1px solid var(--border2); border-radius: 4px; color: var(--text); }
+
+/* STATUS INDICATORS */
+.color-card-status { padding: 6px 11px; font-size: 11px; font-weight: 500; display: none; }
+.color-card-status.visible { display: block; }
+.color-card-status.running { color: #1a4fa8; background: #edf2fc; }
+.color-card-status.ok { color: #1a7a4a; background: #eaf5f0; }
+.color-card-status.err { color: #c0392b; background: #fdf0ef; }
+.color-card-result { display: none; }
+.color-card-result img { width: 100%; display: block; border-top: 1px solid var(--border); }
+.color-card-result .dl-btn { width: 100%; padding: 7px; font-size: 12px; font-weight: 500; background: var(--surface2); border: none; border-top: 1px solid var(--border); cursor: pointer; color: var(--text); transition: background .12s; }
+.color-card-result .dl-btn:hover { background: var(--border); }
+
+/* PROGRESS SPINNER inside card */
+.card-spinner { width: 20px; height: 20px; border: 2px solid var(--border2); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; display: inline-block; vertical-align: middle; margin-right: 6px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* GENERATE BTN */
+.gen-row { display: flex; align-items: center; gap: 12px; }
+.btn { display: inline-flex; align-items: center; gap: 7px; padding: 10px 20px; font-size: 14px; font-weight: 500; border: 1px solid var(--border2); border-radius: var(--rsm); background: var(--surface); color: var(--text); cursor: pointer; transition: background .12s, transform .1s; }
+.btn:hover { background: var(--surface2); }
+.btn:active { transform: scale(.98); }
+.btn:disabled { opacity: .4; cursor: not-allowed; pointer-events: none; }
+.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn-primary:hover { background: #2d2d2b; }
+.btn svg { width: 15px; height: 15px; }
+.gen-status { font-size: 13px; color: var(--text2); }
+
+/* MANUAL FALLBACK */
+.manual-row { display: flex; gap: 10px; align-items: flex-end; margin-top: 4px; }
+.manual-row input { flex: 1; padding: 8px 10px; font-size: 14px; border: 1px solid var(--border2); border-radius: var(--rsm); }
+.manual-row select { padding: 8px 10px; font-size: 13px; border: 1px solid var(--border2); border-radius: var(--rsm); background: var(--surface); }
+
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">Recolor Remeras</span>
+  <span class="sep">|</span>
+  <span class="hsub">TopView AI</span>
+  <span class="credits" id="credits" onclick="loadCredits()" title="Click para actualizar">— créditos</span>
+</header>
+
+<div class="page">
+
+  <!-- STEP 1: UPLOAD -->
+  <div id="step-upload">
+    <div class="upload-zone" id="upload-zone" onclick="document.getElementById('file-in').click()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <h3>Subí la remera</h3>
+      <p>Arrastrá o hacé click · PNG o JPG · fondo blanco</p>
+      <p style="font-size:12px;color:var(--text3);margin-top:6px;">Si el nombre del archivo es el número de artículo, lo detecta automáticamente</p>
+      <input type="file" id="file-in" accept="image/*" style="display:none" onchange="onFile(event)">
+    </div>
+  </div>
+
+  <!-- STEP 2: DETECTED ARTICLE -->
+  <div id="step-article" style="display:none;">
+    <div class="card">
+      <div class="card-title">Artículo detectado</div>
+      <div class="detect-row">
+        <div class="shirt-preview"><img id="shirt-thumb" src="" alt=""></div>
+        <div class="detect-info">
+          <div class="detect-art" id="d-art">—</div>
+          <div class="detect-name" id="d-name">—</div>
+          <div class="detect-fabric" id="d-fabric">—</div>
+          <div style="font-size:13px;color:var(--text2);margin-bottom:6px;">Si el artículo no fue detectado, ingresalo manualmente:</div>
+          <div class="manual-row">
+            <input type="text" id="manual-art" placeholder="Ej: 01-02610" oninput="onManualArt()">
+            <select id="manual-fabric" onchange="onManualFabric()">
+              <option value="">— Tela —</option>
+              <option value="jersey30">Jersey 30/1</option>
+              <option value="lycra">Algodón c/ Lycra</option>
+              <option value="jersey20">Jersey 20/1</option>
+              <option value="jaspeado">Jaspeado</option>
+              <option value="pique">Piqué</option>
+            </select>
+          </div>
+          <div class="detect-note" id="d-note"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3: COLOR CARDS -->
+  <div id="step-colors" style="display:none;">
+    <div class="card">
+      <div class="card-title">Colores del artículo — marcá los que ya tenés generados</div>
+      <div class="colors-grid" id="colors-grid"></div>
+    </div>
+  </div>
+
+  <!-- STEP 4: GENERATE -->
+  <div id="step-generate" style="display:none;">
+    <div class="card">
+      <div class="gen-row">
+        <button class="btn btn-primary" id="gen-btn" onclick="generateAll()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          Generar todo con TopView
+        </button>
+        <button class="btn" onclick="resetAll()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          Nueva remera
+        </button>
+        <span class="gen-status" id="gen-status"></span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─── CONFIG ───────────────────────────────────────────────────────────────────
+const API_KEY  = 'sk-s6bQBWPPICGuoRcPeWSyFivkk6kxfgLjUY1vPFd-l2I';
+const UID      = '8EOyIj2GRQ0Ksxi0qEc4';
+const BASE     = 'https://api.topview.ai';
+const H = { 'Authorization':`Bearer ${API_KEY}`, 'Topview-Uid':UID, 'Content-Type':'application/json', 'Accept':'*/*' };
+
+// ─── COLOR DB ────────────────────────────────────────────────────────────────
+const COLORS = {
+  jersey30:[
+    {name:"01.NEGRO",hex:"#3b3737",v:true},{name:"08.BLANCO",hex:"#f2efeb",v:true},
+    {name:"04.VISON",hex:"#d7c6be",v:true},{name:"28.BORDO OSC",hex:"#72414a",v:true},
+    {name:"53.AERO",hex:"#777fa3",v:true},{name:"10.GRIS TOPO",hex:"#857f7d",v:true},
+    {name:"50.MARINO",hex:"#454b73",v:true},{name:"90.VERDE SECO",hex:"#6e8060"},
+    {name:"06.GRIS MEDIO",hex:"#989890"},{name:"57.CELESTE BEBE",hex:"#a0bfd8"},
+    {name:"59.CHOCOLATE",hex:"#6e3820"},{name:"72.VERDE MILITAR",hex:"#4a5740"},
+    {name:"71.VERDE INGL",hex:"#2c5030"},{name:"32.ROSA VIEJO",hex:"#c08888"},
+    {name:"34.CORAL",hex:"#d86848"},{name:"73.VERDE MUSGO",hex:"#586e40"},
+    {name:"22.LILA",hex:"#b098bc"},{name:"26.BORDO MEDIO",hex:"#6e2030"},
+    {name:"07.CAMEL",hex:"#b8904a"},{name:"20.CRUDO",hex:"#e6dcca"},
+    {name:"05.GRIS CLARO",hex:"#c0bebb"},{name:"89.PETROLEO",hex:"#2c5a68"},
+    {name:"77.VERDE LIMA",hex:"#8ea830"},{name:"75.VERDE",hex:"#289e50"},
+    {name:"91.NARANJA",hex:"#e06820"},{name:"27.ROJO",hex:"#a82828"},
+    {name:"44.NARANJA",hex:"#e06820"},{name:"02.BEIGE",hex:"#bca586"},
+  ],
+  lycra:[
+    {name:"01.NEGRO",hex:"#252425",v:true},{name:"08.BLANCO",hex:"#f2efeb"},
+    {name:"02.BEIGE",hex:"#bca586",v:true},{name:"34.CORAL",hex:"#d88171",v:true},
+    {name:"76.VERDE AQUA",hex:"#58a88a"},{name:"84.VERDE MENTA",hex:"#78b89e"},
+    {name:"20.CRUDO",hex:"#e6dcca"},{name:"32.ROSA SUAVE",hex:"#e0a0a8"},
+    {name:"59.CHOCOLATE",hex:"#6e3820"},{name:"50.MARINO",hex:"#454b73"},
+    {name:"53.AERO",hex:"#777fa3"},{name:"28.BORDO OSCURO",hex:"#72414a"},
+    {name:"04.VISON",hex:"#d7c6be"},{name:"90.VERDE SECO",hex:"#6e8060"},
+    {name:"56.CELESTE",hex:"#508ec0"},{name:"06.GRIS MEL",hex:"#a0a098"},
+    {name:"29.MALBEC",hex:"#6e1828"},{name:"51.AZUL DENIM",hex:"#3a5880"},
+    {name:"32.ROSA VIEJO",hex:"#c08888"},{name:"57.CELESTE BEBE",hex:"#a0bfd8"},
+    {name:"09.TOSTADO",hex:"#a87848"},{name:"15.AMARILLO",hex:"#d8c028"},
+    {name:"82.OXIDO",hex:"#a85030"},{name:"52.AZUL INDIGO",hex:"#3a4880"},
+    {name:"46.LADRILLO",hex:"#a83428"},
+  ],
+  jersey20:[
+    {name:"01.NEGRO",hex:"#3b3737"},{name:"08.BLANCO",hex:"#f2efeb"},
+    {name:"04.VISON",hex:"#d7c6be"},{name:"72.VERDE MILITAR",hex:"#4a5740"},
+    {name:"53.AERO",hex:"#777fa3"},{name:"32.ROSA VIEJO",hex:"#c08888"},
+    {name:"88.TERRACOTA",hex:"#b85a3c"},{name:"87.CEMENTO",hex:"#8c8878"},
+    {name:"89.PETROLEO",hex:"#49727f"},{name:"20.CRUDO",hex:"#e6dcca"},
+    {name:"10.GRIS TOPO",hex:"#857f7d"},{name:"50.MARINO",hex:"#454b73"},
+    {name:"02.BEIGE",hex:"#bca586"},{name:"27.ROJO",hex:"#a82828"},
+    {name:"44.NARANJA",hex:"#e06820"},{name:"35.MAGENTA",hex:"#c02060"},
+    {name:"31.ROSA BEBE",hex:"#f0bcc8"},{name:"46.LADRILLO",hex:"#a83428"},
+    {name:"18.MOSTAZA",hex:"#c8a048"},{name:"26.BORDO MEDIO",hex:"#6e2030"},
+    {name:"28.BORDO OSC",hex:"#72414a"},
+  ],
+  jaspeado:[
+    {name:"89.PETROLEO",hex:"#49727f",v:true},{name:"02.BEIGE",hex:"#bca586"},
+    {name:"44.NARANJA",hex:"#e06820"},{name:"32.VDE AGUA",hex:"#50c09e"},
+    {name:"53.AERO",hex:"#777fa3"},{name:"20.CRUDO",hex:"#e6dcca"},
+    {name:"04.VISON",hex:"#d7c6be"},{name:"10.GRIS TOPO",hex:"#857f7d"},
+    {name:"79.SALMON",hex:"#e89068"},{name:"56.CELESTE",hex:"#508ec0"},
+    {name:"76.VERDE AQUA",hex:"#58a88a"},{name:"25.VIOLETA",hex:"#7060a8"},
+    {name:"34.CORAL",hex:"#d88171"},
+  ],
+  pique:[
+    {name:"01.NEGRO",hex:"#252425"},{name:"08.BLANCO",hex:"#f2efeb"},
+    {name:"50.MARINO",hex:"#454b73"},{name:"20.CRUDO",hex:"#e6dcca"},
+    {name:"51.AERO",hex:"#777fa3"},{name:"76.VDE AQUA",hex:"#58a88a"},
+    {name:"28.BORDO",hex:"#72414a"},{name:"32.ROSA VIEJO",hex:"#c08888"},
+    {name:"87.TERRACOTA",hex:"#b85a3c"},{name:"34.CORAL",hex:"#d88171"},
+    {name:"15.AMARILLO",hex:"#d8c028"},{name:"89.PETROLEO",hex:"#49727f"},
+    {name:"90.VDE SECO",hex:"#6e8060"},
+  ]
+};
+
+// Lookup name → hex for any fabric
+function hexFor(name, fabric) {
+  const list = COLORS[fabric] || [];
+  for (const c of list) {
+    if (c.name.trim().toLowerCase() === name.trim().toLowerCase()) return c.hex;
+  }
+  // fuzzy: match by number prefix
+  const num = name.split('.')[0].trim();
+  for (const c of list) {
+    if (c.name.startsWith(num+'.') || c.name.startsWith(num+' ')) return c.hex;
+  }
+  return '#cccccc';
+}
+
+// ─── ARTICLE DB ───────────────────────────────────────────────────────────────
+const ARTICLES = {
+  "01-02558":{name:"M/C MEMBERS ONLY",fabric:"jersey30",colors:["01.NEGRO","04.VISON","90.VERDE SECO"]},
+  "01-02559":{name:"M/C MIDNIGHT CLUB",fabric:"jersey30",colors:["10.GRIS TOPO","26.BORDO MEDIO","08.BLANCO"]},
+  "01-02560":{name:"M/C FINGERS",fabric:"jersey30",colors:["01.NEGRO","08.BLANCO","72.VERDE MILITAR"]},
+  "01-02561":{name:"M/C BLUE BEACH",fabric:"jersey30",colors:["08.BLANCO","20.CRUDO","72.VERDE MILITAR"]},
+  "01-02563":{name:"M/C UNLIMITED",fabric:"jersey30",colors:["01.NEGRO","08.BLANCO","26.BORDO MEDIO"]},
+  "01-02564":{name:"M/C PERSISTENCE",fabric:"jersey30",colors:["10.GRIS TOPO","28.BORDO OSC","07.CAMEL"]},
+  "01-02565":{name:"M/C SUPERIOR",fabric:"jersey30",colors:["01.NEGRO","08.BLANCO","53.AERO","90.VERDE SECO"]},
+  "01-02566":{name:"M/C DISTRICT",fabric:"jersey30",colors:["10.GRIS TOPO","26.BORDO MEDIO","20.CRUDO"]},
+  "01-02567":{name:"M/C URBAN",fabric:"jersey30",colors:["01.NEGRO","05.GRIS CLARO","89.PETROLEO","72.VERDE MILITAR"]},
+  "01-02568":{name:"M/C BUILT FROM NOTHING",fabric:"jersey30",colors:["50.MARINO","10.GRIS TOPO","28.BORDO OSC","72.VERDE MILITAR"]},
+  "01-02569":{name:"M/C UNSTOPPABLE",fabric:"jersey30",colors:["01.NEGRO","08.BLANCO","28.BORDO OSC"]},
+  "01-02570":{name:"M/C URBAN ARCHIVE",fabric:"jersey30",colors:["08.BLANCO","02.BEIGE","89.PETROLEO","44.NARANJA"]},
+  "01-02571":{name:"M/C NEVER YIELD",fabric:"jersey30",colors:["01.NEGRO","53.AERO","59.CHOCOLATE"]},
+  "01-02572":{name:"M/C URBAN CLUB",fabric:"jersey30",colors:["08.BLANCO","04.VISON","72.VERDE MILITAR","50.MARINO"]},
+  "01-02573":{name:"M/C TRAVEL",fabric:"jersey30",colors:["08.BLANCO","20.CRUDO","26.BORDO MEDIO","72.VERDE MILITAR"]},
+  "01-02574":{name:"M/C UNLIMITED",fabric:"jersey30",colors:["01.NEGRO","10.GRIS TOPO","26.BORDO MEDIO"]},
+  "01-02575":{name:"M/C CREATIVE DISTINCTIONS",fabric:"jaspeado",colors:["08.BLANCO","89.PETROLEO","76.VERDE AQUA"]},
+  "01-02576":{name:"M/C AESTHETIC JUDGEMENTS",fabric:"jersey30",colors:["10.GRIS TOPO","28.BORDO OSC","89.PETROLEO","59.CHOCOLATE"]},
+  "01-02577":{name:"M/C DAILY ASPIRATION",fabric:"jersey30",colors:["01.NEGRO","08.BLANCO","71.VERDE INGL","89.PETROLEO"]},
+  "01-02578":{name:"M/C URBANWEAR",fabric:"jersey30",colors:["10.GRIS TOPO","59.CHOCOLATE","50.MARINO","57.CELESTE BEBE"]},
+  "01-02579":{name:"M/C URBAN STATE",fabric:"jersey30",colors:["53.AERO","20.CRUDO","04.VISON","06.GRIS MEDIO"]},
+  "01-02580":{name:"M/C FGS",fabric:"jersey30",colors:["08.BLANCO","50.MARINO","26.BORDO MEDIO","07.CAMEL"]},
+  "01-02581":{name:"M/C FINGERS STUDIO",fabric:"jersey30",colors:["08.BLANCO","90.VERDE SECO","32.ROSA VIEJO","50.MARINO"]},
+  "01-02582":{name:"M/C CREATE MORE",fabric:"jersey30",colors:["01.NEGRO","26.BORDO MEDIO","04.VISON"]},
+  "01-02583":{name:"M/C GOLDEN DAYS",fabric:"jersey30",colors:["08.BLANCO","10.GRIS TOPO","34.CORAL","71.VERDE INGL"]},
+  "01-02584":{name:"M/C UNDERGROUND",fabric:"jersey30",colors:["08.BLANCO","50.MARINO","05.GRIS CLARO"]},
+  "01-02585":{name:"M/C LION",fabric:"jersey30",colors:["01.NEGRO","08.BLANCO","59.CHOCOLATE","28.BORDO OSC"]},
+  "01-02586":{name:"M/C KARMA",fabric:"jersey30",colors:["08.BLANCO","10.GRIS TOPO","73.VERDE MUSGO","59.CHOCOLATE"]},
+  "01-02587":{name:"M/C FREDDY",fabric:"jersey30",colors:["08.BLANCO","05.GRIS CLARO","72.VERDE MILITAR","26.BORDO MEDIO"]},
+  "01-02588":{name:"M/C SUBLIME",fabric:"jersey30",colors:["08.BLANCO","10.GRIS TOPO","04.VISON"]},
+  "01-02589":{name:"M/C BEING AVERAGE",fabric:"jersey30",colors:["01.NEGRO","72.VERDE MILITAR","50.MARINO"]},
+  "01-02590":{name:"M/C SILENCE",fabric:"jersey30",colors:["59.CHOCOLATE","90.VERDE SECO","34.CORAL","32.ROSA VIEJO"]},
+  "01-02591":{name:"M/C WANTED",fabric:"jersey30",colors:["01.NEGRO","10.GRIS TOPO","50.MARINO","72.VERDE MILITAR"]},
+  "01-02592":{name:"M/C URBAN",fabric:"jersey30",colors:["01.NEGRO","28.BORDO OSC","89.PETROLEO"]},
+  "01-02593":{name:"M/C TRACKLIST",fabric:"jersey30",colors:["01.NEGRO","26.BORDO MEDIO","59.CHOCOLATE","04.VISON"]},
+  "01-02594":{name:"M/C FOREVER",fabric:"jersey30",colors:["08.BLANCO","32.ROSA VIEJO","22.LILA","34.CORAL"]},
+  "01-02595":{name:"M/C RHYTHM AND POETRY",fabric:"jersey30",colors:["01.NEGRO","04.VISON","59.CHOCOLATE","26.BORDO MEDIO"]},
+  "01-02596":{name:"M/C PALM BEACH",fabric:"jersey30",colors:["08.BLANCO","77.VERDE LIMA","26.BORDO MEDIO","34.CORAL"]},
+  "01-02597":{name:"M/C STAY HUMBLE",fabric:"jersey30",colors:["08.BLANCO","76.VERDE AQUA","34.CORAL"]},
+  "01-02557":{name:"M/C PALM SPRINGS",fabric:"lycra",colors:["01.NEGRO","08.BLANCO"]},
+  "01-02598":{name:"M/C URBAN EXPLORER",fabric:"lycra",colors:["01.NEGRO","76.VERDE AQUA","32.ROSA VIEJO","50.MARINO"]},
+  "01-02599":{name:"M/C LOST IN THE RHYTHM",fabric:"lycra",colors:["20.CRUDO","04.VISON","84.VERDE MENTA","53.AERO"]},
+  "01-02600":{name:"M/C AUTHENTIC IDENTITY",fabric:"lycra",colors:["01.NEGRO","20.CRUDO","09.TOSTADO","50.MARINO"]},
+  "01-02601":{name:"M/C STEP BY STEP",fabric:"lycra",colors:["08.BLANCO","59.CHOCOLATE","84.VERDE MENTA","53.AERO"]},
+  "01-02602":{name:"M/C CONCEPT",fabric:"lycra",colors:["01.NEGRO","08.BLANCO","50.MARINO","28.BORDO OSCURO"]},
+  "01-02603":{name:"M/C COORDINATES",fabric:"lycra",colors:["01.NEGRO","08.BLANCO","57.CELESTE BEBE","32.ROSA VIEJO"]},
+  "01-02604":{name:"M/C STREETWEAR ARCHIVES",fabric:"lycra",colors:["08.BLANCO","52.AZUL INDIGO","10.GRIS TOPO","46.LADRILLO"]},
+  "01-02605":{name:"M/C FINGERS STUDIOS",fabric:"lycra",colors:["20.CRUDO","90.VERDE SECO","53.AERO","32.ROSA VIEJO"]},
+  "01-02606":{name:"M/C STREET LEGACY",fabric:"lycra",colors:["01.NEGRO","53.AERO","20.CRUDO","59.CHOCOLATE"]},
+  "01-02607":{name:"M/C RAVE",fabric:"lycra",colors:["01.NEGRO","08.BLANCO","53.AERO","09.TOSTADO"]},
+  "01-02608":{name:"M/C GOD SPEED",fabric:"lycra",colors:["08.BLANCO","50.MARINO","84.VERDE MENTA","02.BEIGE"]},
+  "01-02609":{name:"M/C SUCCESS",fabric:"lycra",colors:["20.CRUDO","50.MARINO","28.BORDO OSCURO","57.CELESTE BEBE"]},
+  "01-02610":{name:"M/C FATE GUIDES",fabric:"lycra",colors:["01.NEGRO","08.BLANCO","02.BEIGE","76.VERDE AQUA"]},
+  "01-02611":{name:"M/C DISCERNING",fabric:"lycra",colors:["08.BLANCO","84.VERDE MENTA","34.CORAL","28.BORDO OSCURO"]},
+  "01-02612":{name:"M/C SERIAL",fabric:"lycra",colors:["01.NEGRO","08.BLANCO","76.VERDE AQUA","53.AERO"]},
+  "01-02613":{name:"M/C PASSION",fabric:"lycra",colors:["01.NEGRO","08.BLANCO","15.AMARILLO","56.CELESTE"]},
+};
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+let currentFile = null;
+let currentFileId = null;
+let currentArticle = null;
+let currentFabric = null;
+
+// ─── CREDITS ─────────────────────────────────────────────────────────────────
+async function loadCredits() {
+  try {
+    const r = await fetch(`${BASE}/v1/credit/query`, { headers: H });
+    const d = await r.json();
+    const el = document.getElementById('credits');
+    if (d.code === '200' && d.result) {
+      el.textContent = `${d.result.credit ?? d.result.totalCredit ?? '—'} créditos`;
+    }
+  } catch(e) {}
+}
+
+// ─── FILE SELECT ──────────────────────────────────────────────────────────────
+function onFile(evt) {
+  const file = evt.target.files[0];
+  if (!file) return;
+  currentFile = file;
+  currentFileId = null;
+
+  const reader = new FileReader();
+  reader.onload = e => { document.getElementById('shirt-thumb').src = e.target.result; };
+  reader.readAsDataURL(file);
+
+  document.getElementById('step-upload').style.display = 'none';
+  document.getElementById('step-article').style.display = 'block';
+
+  // Try detect article from filename
+  const match = file.name.match(/(\d{2}-\d{5})/);
+  if (match) {
+    const art = ARTICLES[match[1]];
+    if (art) {
+      applyArticle(match[1], art);
+      return;
+    }
+  }
+  // Not detected
+  document.getElementById('d-art').textContent = 'No detectado';
+  document.getElementById('d-name').textContent = 'Ingresá el número manualmente';
+  document.getElementById('d-fabric').textContent = '—';
+  document.getElementById('d-note').textContent = '';
+}
+
+function applyArticle(artNum, art) {
+  currentArticle = { num: artNum, ...art };
+  currentFabric = art.fabric;
+  document.getElementById('d-art').textContent = artNum;
+  document.getElementById('d-name').textContent = art.name;
+  document.getElementById('d-fabric').textContent = fabricLabel(art.fabric);
+  document.getElementById('d-note').textContent = `${art.colors.length} colores en este artículo`;
+  document.getElementById('manual-art').value = artNum;
+  document.getElementById('manual-fabric').value = art.fabric;
+  buildColorCards(art.colors, art.fabric);
+}
+
+function fabricLabel(f) {
+  return {jersey30:'Jersey 30/1 (Jersey Liso)', lycra:'Algodón c/ Lycra', jersey20:'Jersey 20/1', jaspeado:'Jaspeado', pique:'Piqué'}[f] || f;
+}
+
+function onManualArt() {
+  const val = document.getElementById('manual-art').value.trim();
+  const art = ARTICLES[val];
+  if (art) { applyArticle(val, art); }
+}
+
+function onManualFabric() {
+  const fab = document.getElementById('manual-fabric').value;
+  if (!fab) return;
+  currentFabric = fab;
+  // If we have an article, rebuild with new fabric
+  if (currentArticle) {
+    currentArticle.fabric = fab;
+    buildColorCards(currentArticle.colors, fab);
+  }
+}
+
+// ─── BUILD COLOR CARDS ────────────────────────────────────────────────────────
+function buildColorCards(colors, fabric) {
+  const grid = document.getElementById('colors-grid');
+  grid.innerHTML = '';
+  const seen = new Set();
+  colors.filter(c => { if(seen.has(c)) return false; seen.add(c); return true; }).forEach(colorName => {
+    const hex = hexFor(colorName, fabric);
+    const id = colorName.replace(/[^a-z0-9]/gi,'_');
+    const div = document.createElement('div');
+    div.className = 'color-card';
+    div.id = `card_${id}`;
+    div.innerHTML = `
+      <div class="color-swatch-bar" style="background:${hex}"></div>
+      <div class="color-card-body">
+        <div class="color-card-name">${colorName}</div>
+        <div class="color-card-controls">
+          <label class="toggle-done">
+            <input type="checkbox" id="done_${id}" onchange="toggleDone('${id}')">
+            Ya generado — omitir
+          </label>
+          <label class="stamp-toggle">
+            <input type="checkbox" id="stampchk_${id}" onchange="toggleStamp('${id}')">
+            La estampa cambia de color
+          </label>
+          <div id="stamp-hex-wrap_${id}" style="display:none;">
+            <div class="stamp-hex-row">
+              <input type="color" id="stamppick_${id}" value="#ffffff" oninput="syncHex('${id}','pick')">
+              <input type="text"  id="stamptext_${id}" value="#ffffff" class="stamp-hex-input" maxlength="7" oninput="syncHex('${id}','text')" placeholder="#ffffff">
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="color-card-status" id="status_${id}"></div>
+      <div class="color-card-result" id="result_${id}"></div>
+    `;
+    grid.appendChild(div);
+  });
+  document.getElementById('step-colors').style.display = 'block';
+  document.getElementById('step-generate').style.display = 'block';
+}
+
+function toggleDone(id) {
+  const chk = document.getElementById('done_'+id);
+  const card = document.getElementById('card_'+id);
+  card.classList.toggle('done', chk.checked);
+}
+
+function toggleStamp(id) {
+  const chk = document.getElementById('stampchk_'+id);
+  const wrap = document.getElementById('stamp-hex-wrap_'+id);
+  wrap.style.display = chk.checked ? 'block' : 'none';
+}
+
+function syncHex(id, source) {
+  const pick = document.getElementById('stamppick_'+id);
+  const text = document.getElementById('stamptext_'+id);
+  if (source === 'pick') { text.value = pick.value; }
+  else {
+    const v = text.value.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) pick.value = v;
+  }
+}
+
+// ─── UPLOAD ───────────────────────────────────────────────────────────────────
+async function uploadImage() {
+  if (currentFileId) return currentFileId;
+  const ext = currentFile.name.split('.').pop().toLowerCase() || 'png';
+  const credRes = await fetch(`${BASE}/v1/upload/credential?format=${ext}&needAccelerateUrl`, {
+    headers: { 'Authorization':`Bearer ${API_KEY}`, 'Topview-Uid':UID, 'Accept':'*/*' }
+  });
+  const credData = await credRes.json();
+  if (credData.code !== '200') throw new Error(`Error credenciales: ${credData.message}`);
+  const { fileId, uploadUrl } = credData.result;
+  const putRes = await fetch(uploadUrl, { method:'PUT', body: currentFile });
+  if (!putRes.ok) throw new Error(`Error subiendo imagen: ${putRes.status}`);
+  const checkRes = await fetch(`${BASE}/v1/upload/check?fileId=${fileId}`, {
+    headers: { 'Authorization':`Bearer ${API_KEY}`, 'Topview-Uid':UID, 'Accept':'*/*' }
+  });
+  const checkData = await checkRes.json();
+  if (checkData.code !== '200' || !checkData.result) throw new Error('Error verificando imagen');
+  currentFileId = fileId;
+  return fileId;
+}
+
+// ─── PROMPT ───────────────────────────────────────────────────────────────────
+function buildPrompt(colorName, colorHex, stampHex) {
+  let p = `Change the t-shirt color to ${colorName} (${colorHex}). `;
+  p += `Apply this color to the entire t-shirt fabric uniformly. Preserve all fabric texture, folds, shadows, highlights, and wrinkles exactly as they appear. `;
+  if (stampHex) {
+    p += `Change the print/graphics/text color to ${stampHex}. `;
+  } else {
+    p += `Keep the print/graphics/text completely unchanged — same color, same design, same position. `;
+  }
+  p += `The background must stay exactly the same. Only change the t-shirt fabric color (and print color if specified), nothing else.`;
+  return p;
+}
+
+// ─── GENERATE ALL ─────────────────────────────────────────────────────────────
+async function generateAll() {
+  const btn = document.getElementById('gen-btn');
+  btn.disabled = true;
+  document.getElementById('gen-status').textContent = 'Subiendo imagen...';
+
+  try {
+    await uploadImage();
+  } catch(e) {
+    document.getElementById('gen-status').textContent = `Error: ${e.message}`;
+    btn.disabled = false;
+    return;
+  }
+
+  // Gather pending colors
+  const pending = [];
+  const allCards = document.querySelectorAll('.color-card');
+  allCards.forEach(card => {
+    const id = card.id.replace('card_','');
+    if (document.getElementById('done_'+id)?.checked) return;
+    const nameEl = card.querySelector('.color-card-name');
+    if (!nameEl) return;
+    const colorName = nameEl.textContent.trim();
+    const hex = hexFor(colorName, currentFabric);
+    const stampChk = document.getElementById('stampchk_'+id);
+    const stampHex = stampChk?.checked ? document.getElementById('stamptext_'+id)?.value : null;
+    pending.push({ id, colorName, hex, stampHex });
+  });
+
+  if (pending.length === 0) {
+    document.getElementById('gen-status').textContent = 'No hay colores pendientes.';
+    btn.disabled = false;
+    return;
+  }
+
+  document.getElementById('gen-status').textContent = `Generando ${pending.length} color${pending.length>1?'es':''}...`;
+
+  // Launch all in parallel
+  const promises = pending.map(p => generateOne(p));
+  const results = await Promise.allSettled(promises);
+
+  const ok = results.filter(r => r.status === 'fulfilled').length;
+  const fail = results.filter(r => r.status === 'rejected').length;
+  document.getElementById('gen-status').textContent = `Listo: ${ok} generados${fail ? `, ${fail} con error` : ''}.`;
+  btn.disabled = false;
+}
+
+async function generateOne({ id, colorName, hex, stampHex }) {
+  const statusEl = document.getElementById('status_'+id);
+  const card = document.getElementById('card_'+id);
+  const resultEl = document.getElementById('result_'+id);
+
+  const setStatus = (cls, text) => {
+    statusEl.className = `color-card-status visible ${cls}`;
+    statusEl.innerHTML = cls === 'running'
+      ? `<span class="card-spinner"></span>${text}`
+      : text;
+    card.className = `color-card ${cls === 'running' ? 'generating' : cls === 'ok' ? 'success' : 'error-card'}`;
+  };
+
+  try {
+    setStatus('running', 'Enviando a TopView...');
+    const prompt = buildPrompt(colorName, hex, stampHex);
+    const submitRes = await fetch(`${BASE}/v1/common_task/image_edit/task/submit`, {
+      method: 'POST', headers: H,
+      body: JSON.stringify({
+        model: 'GPT Image 2',
+        prompt,
+        inputImageFileIds: [currentFileId],
+        aspectRatio: 'auto',
+        generateCount: 1,
+        resolution: '1K'
+      })
+    });
+    const submitData = await submitRes.json();
+    if (submitData.code !== '200') throw new Error(submitData.message || 'Error al enviar tarea');
+    const taskId = submitData.result.taskId;
+
+    setStatus('running', 'Procesando con IA...');
+    const images = await pollTask(taskId, (s) => setStatus('running', s));
+
+    // Show result inside card
+    const imgUrl = images[0]?.url || images[0]?.imageUrl || images[0];
+    resultEl.innerHTML = `
+      <img src="${imgUrl}" alt="${colorName}" loading="lazy">
+      <button class="dl-btn" onclick="dlImg('${imgUrl}','${colorName.replace(/\./g,'-')}')">↓ Descargar</button>
+    `;
+    resultEl.style.display = 'block';
+    setStatus('ok', `✓ Generado`);
+
+  } catch(e) {
+    setStatus('err', `✗ ${e.message}`);
+    throw e;
+  }
+}
+
+async function pollTask(taskId, onStatus) {
+  for (let i = 0; i < 90; i++) {
+    await sleep(2000);
+    onStatus && onStatus(`Procesando... (${(i+1)*2}s)`);
+    const r = await fetch(`${BASE}/v1/common_task/image_edit/task/query?taskId=${taskId}`, {
+      headers: { 'Authorization':`Bearer ${API_KEY}`, 'Topview-Uid':UID, 'Accept':'*/*' }
+    });
+    const d = await r.json();
+    if (d.code !== '200') throw new Error(d.message);
+    const res = d.result;
+    if (res.status === 'success') {
+      const imgs = res.images || res.outputImageList || res.resultImages || [];
+      if (!imgs.length) throw new Error('No se recibieron imágenes');
+      return imgs;
+    }
+    if (res.status === 'fail') throw new Error(res.errorMsg || 'Error en la tarea');
+  }
+  throw new Error('Tiempo de espera agotado');
+}
+
+async function dlImg(url, label) {
+  try {
+    const r = await fetch(url);
+    const blob = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${currentArticle?.num || 'remera'}-${label}.png`;
+    a.click();
+  } catch(e) { window.open(url, '_blank'); }
+}
+
+function resetAll() {
+  currentFile = null; currentFileId = null; currentArticle = null; currentFabric = null;
+  document.getElementById('step-upload').style.display = 'block';
+  document.getElementById('step-article').style.display = 'none';
+  document.getElementById('step-colors').style.display = 'none';
+  document.getElementById('step-generate').style.display = 'none';
+  document.getElementById('colors-grid').innerHTML = '';
+  document.getElementById('gen-status').textContent = '';
+  document.getElementById('gen-btn').disabled = false;
+  document.getElementById('file-in').value = '';
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// Drag & drop
+const zone = document.getElementById('upload-zone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag'));
+zone.addEventListener('drop', e => {
+  e.preventDefault(); zone.classList.remove('drag');
+  const file = e.dataTransfer.files[0]; if (!file) return;
+  const input = document.getElementById('file-in');
+  const dt = new DataTransfer(); dt.items.add(file); input.files = dt.files;
+  onFile({ target: input });
+});
+
+loadCredits();
+</script>
+</body>
+</html>
